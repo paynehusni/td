@@ -1,0 +1,50 @@
+
+name: Update Proxy List
+
+on:
+  schedule:
+    # 每天 UTC 00:17 执行（北京时间 08:17）
+    - cron: '17 0 * * *'
+
+  # 支持手动执行
+  workflow_dispatch:
+
+# 允许提交更新后的 td.txt
+permissions:
+  contents: write
+
+# 防止多个任务同时修改文件
+concurrency:
+  group: update-proxy-list
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Update proxy list
+        run: python .github/scripts/update_proxies.py
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add td.txt
+
+          if git diff --cached --quiet; then
+            echo "No changes detected. Skipping commit."
+          else
+            git commit -m "chore: update proxy list"
+            git push
+          fi
